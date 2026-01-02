@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Evolution of Todo - Hackathon II
 
 A spec-driven development project transforming a simple console todo app into a cloud-native AI-powered distributed system.
@@ -142,3 +143,6 @@ This is a hackathon project using spec-driven development. To contribute:
 ## License
 
 MIT
+=======
+# Hack-2-todo
+>>>>>>> 3b6ca91d72dc033c8e3c882283037caf336824d7
