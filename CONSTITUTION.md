@@ -44,12 +44,28 @@ This is a spec-driven development project for the "Evolution of Todo" hackathon,
 - Rich terminal interface
 - Command-line argument parsing
 
-### Phase 2: Web Application
-- FastAPI REST backend
-- React TypeScript frontend
-- PostgreSQL database
-- JWT authentication
-- Docker containerization
+### Phase 2: Full-Stack Web Application
+- **Monorepo Structure**: Single repository for frontend and backend
+- **Spec-Driven APIs**: REST API specifications before implementation
+- **Authentication First**: JWT-based auth before any other features
+- **Database Persistence**: Neon PostgreSQL for data storage
+- **Responsive Frontend**: Next.js with modern UI patterns
+
+#### Phase 2 Constraints
+- MUST use Next.js 16+ with App Router
+- MUST use FastAPI for backend
+- MUST use SQLModel for ORM
+- MUST implement Better Auth with JWT
+- MUST deploy frontend to Vercel
+- MUST use Neon PostgreSQL serverless database
+
+#### Phase 2 Success Criteria
+- Functional web application with all 5 Basic Level features
+- User authentication (signup/login)
+- RESTful API endpoints
+- Responsive frontend interface
+- Persistent data storage in Neon DB
+- Deployed to Vercel and backend hosting
 
 ### Phase 3: AI Chatbot
 - Claude API integration

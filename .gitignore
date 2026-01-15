@@ -81,3 +81,10 @@ build/
 tmp/
 temp/
 *.tmp
+
+# Next.js
+.next/
+out/
+
+# Vercel
+.vercel

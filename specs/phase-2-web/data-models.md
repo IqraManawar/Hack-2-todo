@@ -1,16 +1,14 @@
-# Phase 2: Web Application - Data Models
+# Phase 2: Full-Stack Web Application - Data Models
 
-## Database Schema (PostgreSQL)
+## Database Schema (Neon PostgreSQL)
 
-### users Table
+### users Table (Managed by Better Auth)
 
 ```sql
 CREATE TABLE users (
-    id SERIAL PRIMARY KEY,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    name VARCHAR(100) NOT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE
 );
@@ -18,218 +16,138 @@ CREATE TABLE users (
 CREATE INDEX idx_users_email ON users(email);
 ```
 
-### todos Table
+### tasks Table
 
 ```sql
-CREATE TABLE todos (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+CREATE TABLE tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title VARCHAR(200) NOT NULL,
     description TEXT,
-    status VARCHAR(20) NOT NULL DEFAULT 'pending',
-    priority VARCHAR(20) NOT NULL DEFAULT 'medium',
-    due_date TIMESTAMP WITH TIME ZONE,
+    is_completed BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE,
-    completed_at TIMESTAMP WITH TIME ZONE,
-
-    CONSTRAINT chk_status CHECK (status IN ('pending', 'completed', 'archived')),
-    CONSTRAINT chk_priority CHECK (priority IN ('low', 'medium', 'high', 'critical'))
+    completed_at TIMESTAMP WITH TIME ZONE
 );
 
-CREATE INDEX idx_todos_user_id ON todos(user_id);
-CREATE INDEX idx_todos_status ON todos(status);
-CREATE INDEX idx_todos_priority ON todos(priority);
-CREATE INDEX idx_todos_due_date ON todos(due_date);
-CREATE INDEX idx_todos_user_status ON todos(user_id, status);
+CREATE INDEX idx_tasks_user_id ON tasks(user_id);
+CREATE INDEX idx_tasks_is_completed ON tasks(is_completed);
+CREATE INDEX idx_tasks_user_completed ON tasks(user_id, is_completed);
+CREATE INDEX idx_tasks_created_at ON tasks(created_at DESC);
 ```
 
-### categories Table
+---
 
-```sql
-CREATE TABLE categories (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name VARCHAR(50) NOT NULL,
-    color VARCHAR(7),  -- Hex color code
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT uq_category_user_name UNIQUE (user_id, name)
-);
-
-CREATE INDEX idx_categories_user_id ON categories(user_id);
-```
-
-### todo_categories Junction Table
-
-```sql
-CREATE TABLE todo_categories (
-    todo_id INTEGER NOT NULL REFERENCES todos(id) ON DELETE CASCADE,
-    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-
-    PRIMARY KEY (todo_id, category_id)
-);
-
-CREATE INDEX idx_todo_categories_todo ON todo_categories(todo_id);
-CREATE INDEX idx_todo_categories_category ON todo_categories(category_id);
-```
-
-### refresh_tokens Table
-
-```sql
-CREATE TABLE refresh_tokens (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    token_hash VARCHAR(255) NOT NULL UNIQUE,
-    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    revoked_at TIMESTAMP WITH TIME ZONE
-);
-
-CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
-CREATE INDEX idx_refresh_tokens_token_hash ON refresh_tokens(token_hash);
-```
-
-## SQLAlchemy Models
+## SQLModel Models (Backend)
 
 ### User Model
 
 ```python
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
-from sqlalchemy.orm import relationship
+from sqlmodel import SQLModel, Field
 from datetime import datetime
-
-class User(Base):
-    __tablename__ = "users"
-
-    id = Column(Integer, primary_key=True, index=True)
-    email = Column(String(255), unique=True, nullable=False, index=True)
-    password_hash = Column(String(255), nullable=False)
-    name = Column(String(100), nullable=False)
-    is_active = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime(timezone=True), onupdate=datetime.utcnow)
-
-    # Relationships
-    todos = relationship("Todo", back_populates="user", cascade="all, delete-orphan")
-    categories = relationship("Category", back_populates="user", cascade="all, delete-orphan")
-```
-
-### Todo Model
-
-```python
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum
-from sqlalchemy.orm import relationship
-import enum
-
-class TodoStatus(str, enum.Enum):
-    PENDING = "pending"
-    COMPLETED = "completed"
-    ARCHIVED = "archived"
-
-class Priority(str, enum.Enum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-class Todo(Base):
-    __tablename__ = "todos"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    title = Column(String(200), nullable=False)
-    description = Column(Text)
-    status = Column(String(20), default=TodoStatus.PENDING, nullable=False)
-    priority = Column(String(20), default=Priority.MEDIUM, nullable=False)
-    due_date = Column(DateTime(timezone=True))
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime(timezone=True), onupdate=datetime.utcnow)
-    completed_at = Column(DateTime(timezone=True))
-
-    # Relationships
-    user = relationship("User", back_populates="todos")
-    categories = relationship("Category", secondary="todo_categories", back_populates="todos")
-```
-
-### Category Model
-
-```python
-class Category(Base):
-    __tablename__ = "categories"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    name = Column(String(50), nullable=False)
-    color = Column(String(7))  # Hex color
-    created_at = Column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
-
-    # Relationships
-    user = relationship("User", back_populates="categories")
-    todos = relationship("Todo", secondary="todo_categories", back_populates="categories")
-
-    __table_args__ = (
-        UniqueConstraint('user_id', 'name', name='uq_category_user_name'),
-    )
-```
-
-## Pydantic Schemas
-
-### User Schemas
-
-```python
-from pydantic import BaseModel, EmailStr
-from datetime import datetime
+from uuid import UUID, uuid4
 from typing import Optional
 
-class UserCreate(BaseModel):
+class User(SQLModel, table=True):
+    """User model - managed by Better Auth."""
+    __tablename__ = "users"
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    email: str = Field(max_length=255, unique=True, nullable=False, index=True)
+    password_hash: str = Field(max_length=255, nullable=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    updated_at: Optional[datetime] = Field(default=None)
+```
+
+### Task Model
+
+```python
+from sqlmodel import SQLModel, Field
+from datetime import datetime
+from uuid import UUID, uuid4
+from typing import Optional
+
+class Task(SQLModel, table=True):
+    """Task model for user todo items."""
+    __tablename__ = "tasks"
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="users.id", nullable=False, index=True)
+    title: str = Field(max_length=200, nullable=False)
+    description: Optional[str] = Field(default=None)
+    is_completed: bool = Field(default=False, nullable=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    updated_at: Optional[datetime] = Field(default=None)
+    completed_at: Optional[datetime] = Field(default=None)
+```
+
+---
+
+## Pydantic Schemas (Backend API)
+
+### Auth Schemas
+
+```python
+from pydantic import BaseModel, EmailStr, Field
+from datetime import datetime
+from uuid import UUID
+
+class UserSignup(BaseModel):
+    """Schema for user registration request."""
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+class UserLogin(BaseModel):
+    """Schema for user login request."""
     email: EmailStr
     password: str
-    name: str
 
 class UserResponse(BaseModel):
-    id: int
+    """Schema for user in API responses."""
+    id: UUID
     email: str
-    name: str
     created_at: datetime
 
     class Config:
         from_attributes = True
 
-class UserInDB(UserResponse):
-    password_hash: str
-    is_active: bool
+class AuthResponse(BaseModel):
+    """Schema for authentication response."""
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserResponse
+
+class TokenPayload(BaseModel):
+    """Schema for JWT token payload."""
+    sub: UUID  # user_id
+    exp: datetime
 ```
 
-### Todo Schemas
+### Task Schemas
 
 ```python
-from typing import List, Optional
-from datetime import datetime
 from pydantic import BaseModel, Field
+from datetime import datetime
+from uuid import UUID
+from typing import Optional, List
 
-class TodoCreate(BaseModel):
-    title: str = Field(..., min_length=1, max_length=200)
-    description: Optional[str] = Field(None, max_length=2000)
-    priority: Priority = Priority.MEDIUM
-    due_date: Optional[datetime] = None
-    categories: List[str] = []
+class TaskCreate(BaseModel):
+    """Schema for creating a new task."""
+    title: str = Field(min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=1000)
 
-class TodoUpdate(BaseModel):
-    title: Optional[str] = Field(None, min_length=1, max_length=200)
-    description: Optional[str] = Field(None, max_length=2000)
-    priority: Optional[Priority] = None
-    due_date: Optional[datetime] = None
-    categories: Optional[List[str]] = None
+class TaskUpdate(BaseModel):
+    """Schema for updating an existing task."""
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=1000)
 
-class TodoResponse(BaseModel):
-    id: int
+class TaskResponse(BaseModel):
+    """Schema for task in API responses."""
+    id: UUID
     title: str
     description: Optional[str]
-    status: TodoStatus
-    priority: Priority
-    due_date: Optional[datetime]
-    categories: List[str]
+    is_completed: bool
     created_at: datetime
     updated_at: Optional[datetime]
     completed_at: Optional[datetime]
@@ -237,81 +155,24 @@ class TodoResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class TodoListResponse(BaseModel):
-    items: List[TodoResponse]
+class TaskListResponse(BaseModel):
+    """Schema for task list API response."""
+    tasks: List[TaskResponse]
     total: int
-    limit: int
-    offset: int
 ```
 
-### Token Schemas
-
-```python
-class Token(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-    expires_in: int
-
-class TokenRefresh(BaseModel):
-    refresh_token: str
-
-class TokenPayload(BaseModel):
-    sub: int  # user_id
-    exp: datetime
-    type: str  # "access" or "refresh"
-```
+---
 
 ## TypeScript Types (Frontend)
 
+### Auth Types
+
 ```typescript
-// types/todo.ts
-
-export type TodoStatus = 'pending' | 'completed' | 'archived';
-export type Priority = 'low' | 'medium' | 'high' | 'critical';
-
-export interface Todo {
-  id: number;
-  title: string;
-  description: string | null;
-  status: TodoStatus;
-  priority: Priority;
-  due_date: string | null;
-  categories: string[];
-  created_at: string;
-  updated_at: string | null;
-  completed_at: string | null;
-}
-
-export interface TodoCreate {
-  title: string;
-  description?: string;
-  priority?: Priority;
-  due_date?: string;
-  categories?: string[];
-}
-
-export interface TodoUpdate {
-  title?: string;
-  description?: string;
-  priority?: Priority;
-  due_date?: string | null;
-  categories?: string[];
-}
-
-export interface TodoListResponse {
-  items: Todo[];
-  total: number;
-  limit: number;
-  offset: number;
-}
-
-// types/user.ts
+// types/auth.ts
 
 export interface User {
-  id: number;
+  id: string;
   email: string;
-  name: string;
   created_at: string;
 }
 
@@ -320,49 +181,202 @@ export interface LoginCredentials {
   password: string;
 }
 
-export interface RegisterData {
+export interface SignupCredentials {
   email: string;
   password: string;
-  name: string;
 }
 
-export interface AuthTokens {
+export interface AuthResponse {
   access_token: string;
-  refresh_token: string;
   token_type: string;
   expires_in: number;
+  user: User;
 }
 
-// types/category.ts
-
-export interface Category {
-  id: number;
-  name: string;
-  color: string | null;
-  todo_count: number;
-}
-
-// types/stats.ts
-
-export interface TodoStats {
-  total: number;
-  pending: number;
-  completed: number;
-  archived: number;
-  overdue: number;
-  by_priority: Record<Priority, number>;
-  by_category: Record<string, number>;
-  completion_rate: number;
-  completed_this_week: number;
-  created_this_week: number;
+export interface AuthState {
+  user: User | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
 }
 ```
 
-## Migration Strategy
+### Task Types
 
-### From Phase 1 SQLite to PostgreSQL
+```typescript
+// types/task.ts
 
-1. Export Phase 1 data to JSON
-2. Create PostgreSQL schema with Alembic
-3. Import data with user assignment
-4. Verify data integrity
+export interface Task {
+  id: string;
+  title: string;
+  description: string | null;
+  is_completed: boolean;
+  created_at: string;
+  updated_at: string | null;
+  completed_at: string | null;
+}
+
+export interface TaskCreate {
+  title: string;
+  description?: string;
+}
+
+export interface TaskUpdate {
+  title?: string;
+  description?: string;
+}
+
+export interface TaskListResponse {
+  tasks: Task[];
+  total: number;
+}
+
+export type TaskFilter = 'all' | 'pending' | 'completed';
+```
+
+### API Types
+
+```typescript
+// types/api.ts
+
+export interface ApiError {
+  detail: string;
+  code: string;
+  errors?: FieldError[];
+}
+
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
+export interface ApiResponse<T> {
+  data?: T;
+  error?: ApiError;
+}
+```
+
+---
+
+## Database Connection (Neon PostgreSQL)
+
+### Session Configuration
+
+```python
+# backend/app/db/session.py
+
+from sqlmodel import create_engine, Session
+from app.config import settings
+
+# Neon PostgreSQL connection string with SSL
+# Format: postgresql://user:password@ep-xxx.us-east-1.aws.neon.tech/dbname?sslmode=require
+
+engine = create_engine(
+    settings.DATABASE_URL,
+    echo=settings.DEBUG,
+    pool_pre_ping=True,
+    pool_size=5,
+    max_overflow=10,
+)
+
+def get_session():
+    """Dependency for getting database session."""
+    with Session(engine) as session:
+        yield session
+```
+
+### Environment Configuration
+
+```python
+# backend/app/config.py
+
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    DATABASE_URL: str
+    JWT_SECRET: str
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRATION_HOURS: int = 1
+    FRONTEND_URL: str = "http://localhost:3000"
+    DEBUG: bool = False
+
+    class Config:
+        env_file = ".env"
+
+settings = Settings()
+```
+
+---
+
+## Validation Rules
+
+| Field | Model | Rule |
+|-------|-------|------|
+| email | User | Valid email format, unique |
+| password | User | Minimum 8 characters |
+| title | Task | Required, 1-200 characters, non-whitespace |
+| description | Task | Optional, max 1000 characters |
+| is_completed | Task | Boolean, default false |
+
+---
+
+## Field Defaults
+
+| Field | Default Value |
+|-------|---------------|
+| id | Auto-generated UUID |
+| created_at | Current UTC timestamp |
+| updated_at | null (set on update) |
+| completed_at | null (set when completed) |
+| is_completed | false |
+| description | null |
+
+---
+
+## Migration from Phase 1
+
+### Data Mapping
+
+| Phase 1 Field | Phase 2 Field | Notes |
+|---------------|---------------|-------|
+| id (int) | id (UUID) | New UUID generated |
+| title | title | Direct copy |
+| description | description | Direct copy |
+| is_completed | is_completed | Direct copy |
+| created_at | created_at | Direct copy |
+| updated_at | updated_at | Direct copy |
+| completed_at | completed_at | Direct copy |
+| - | user_id | New field, assign to migrating user |
+
+### Migration Script
+
+```python
+# scripts/migrate_phase1_data.py
+
+import json
+from uuid import uuid4
+from datetime import datetime
+from sqlmodel import Session
+from app.db.session import engine
+from app.models.task import Task
+
+def migrate_from_json(json_file: str, user_id: str):
+    """Migrate Phase 1 JSON data to Phase 2 database."""
+    with open(json_file) as f:
+        tasks = json.load(f)
+
+    with Session(engine) as session:
+        for task_data in tasks:
+            task = Task(
+                id=uuid4(),
+                user_id=user_id,
+                title=task_data["title"],
+                description=task_data.get("description"),
+                is_completed=task_data.get("is_completed", False),
+                created_at=datetime.fromisoformat(task_data["created_at"]),
+                updated_at=task_data.get("updated_at"),
+                completed_at=task_data.get("completed_at"),
+            )
+            session.add(task)
+        session.commit()
+```

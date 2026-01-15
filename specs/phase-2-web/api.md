@@ -1,14 +1,15 @@
-# Phase 2: Web Application - API Specification
+# Phase 2: Full-Stack Web Application - API Specification
 
 ## Base URL
 
 ```
-http://localhost:8000/api/v1
+Development: http://localhost:8000/api
+Production:  https://[your-api].railway.app/api
 ```
 
 ## Authentication
 
-All endpoints except `/auth/*` require JWT authentication.
+All endpoints except `/api/auth/*` require JWT authentication.
 
 ```
 Authorization: Bearer <access_token>
@@ -18,7 +19,7 @@ Authorization: Bearer <access_token>
 
 ## Auth Endpoints
 
-### POST /auth/register
+### POST /api/auth/signup
 
 Register a new user.
 
@@ -26,30 +27,35 @@ Register a new user.
 ```json
 {
   "email": "user@example.com",
-  "password": "SecurePass123",
-  "name": "John Doe"
+  "password": "SecurePass123"
 }
 ```
 
 **Response: 201 Created**
 ```json
 {
-  "id": 1,
-  "email": "user@example.com",
-  "name": "John Doe",
-  "created_at": "2024-01-15T10:30:00Z"
+  "access_token": "eyJ...",
+  "token_type": "bearer",
+  "expires_in": 3600,
+  "user": {
+    "id": "uuid-string",
+    "email": "user@example.com",
+    "created_at": "2024-01-15T10:30:00Z"
+  }
 }
 ```
 
 **Errors:**
-- 400: Invalid input / Password too weak
-- 409: Email already registered
+| Status | Code | Description |
+|--------|------|-------------|
+| 400 | INVALID_INPUT | Invalid email format or password too short |
+| 409 | EMAIL_EXISTS | Email already registered |
 
 ---
 
-### POST /auth/login
+### POST /api/auth/login
 
-Authenticate and receive tokens.
+Authenticate and receive JWT token.
 
 **Request:**
 ```json
@@ -63,140 +69,113 @@ Authenticate and receive tokens.
 ```json
 {
   "access_token": "eyJ...",
-  "refresh_token": "eyJ...",
   "token_type": "bearer",
-  "expires_in": 900
+  "expires_in": 3600,
+  "user": {
+    "id": "uuid-string",
+    "email": "user@example.com",
+    "created_at": "2024-01-15T10:30:00Z"
+  }
 }
 ```
 
 **Errors:**
-- 401: Invalid credentials
+| Status | Code | Description |
+|--------|------|-------------|
+| 401 | INVALID_CREDENTIALS | Invalid email or password |
 
 ---
 
-### POST /auth/refresh
+### GET /api/auth/me
 
-Get new access token using refresh token.
+Get current authenticated user info.
 
-**Request:**
-```json
-{
-  "refresh_token": "eyJ..."
-}
+**Headers:**
+```
+Authorization: Bearer <access_token>
 ```
 
 **Response: 200 OK**
 ```json
 {
-  "access_token": "eyJ...",
-  "token_type": "bearer",
-  "expires_in": 900
-}
-```
-
----
-
-### POST /auth/logout
-
-Invalidate refresh token.
-
-**Request:**
-```json
-{
-  "refresh_token": "eyJ..."
-}
-```
-
-**Response: 204 No Content**
-
----
-
-### GET /auth/me
-
-Get current user info.
-
-**Response: 200 OK**
-```json
-{
-  "id": 1,
+  "id": "uuid-string",
   "email": "user@example.com",
-  "name": "John Doe",
   "created_at": "2024-01-15T10:30:00Z"
 }
 ```
 
+**Errors:**
+| Status | Code | Description |
+|--------|------|-------------|
+| 401 | UNAUTHORIZED | Invalid or expired token |
+
 ---
 
-## Todo Endpoints
+## Task Endpoints
 
-### GET /todos
+### GET /api/tasks
 
-List todos for current user.
+List all tasks for the authenticated user.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
 
 **Query Parameters:**
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| status | string | Filter: pending, completed, archived |
-| priority | string | Filter: low, medium, high, critical |
-| category | string | Filter by category name |
-| search | string | Search in title and description |
-| due_before | date | Filter by due date |
-| due_after | date | Filter by due date |
-| sort | string | Sort: created, due, priority (default: created) |
-| order | string | Order: asc, desc (default: desc) |
-| limit | int | Pagination limit (default: 20, max: 100) |
-| offset | int | Pagination offset (default: 0) |
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| status | string | all | Filter: `all`, `pending`, `completed` |
 
 **Response: 200 OK**
 ```json
 {
-  "items": [
+  "tasks": [
     {
-      "id": 1,
+      "id": "uuid-string",
       "title": "Complete project",
       "description": "Finish the todo app",
-      "status": "pending",
-      "priority": "high",
-      "due_date": "2024-01-20T00:00:00Z",
-      "categories": ["work", "urgent"],
+      "is_completed": false,
       "created_at": "2024-01-15T10:30:00Z",
       "updated_at": null,
       "completed_at": null
     }
   ],
-  "total": 42,
-  "limit": 20,
-  "offset": 0
+  "total": 1
 }
 ```
 
 ---
 
-### POST /todos
+### POST /api/tasks
 
-Create a new todo.
+Create a new task.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
 
 **Request:**
 ```json
 {
   "title": "Complete project",
-  "description": "Finish the todo app",
-  "priority": "high",
-  "due_date": "2024-01-20",
-  "categories": ["work", "urgent"]
+  "description": "Finish the todo app"
 }
 ```
+
+| Field | Type | Required | Constraints |
+|-------|------|----------|-------------|
+| title | string | Yes | 1-200 characters, non-empty |
+| description | string | No | Max 1000 characters |
 
 **Response: 201 Created**
 ```json
 {
-  "id": 1,
+  "id": "uuid-string",
   "title": "Complete project",
   "description": "Finish the todo app",
-  "status": "pending",
-  "priority": "high",
-  "due_date": "2024-01-20T00:00:00Z",
-  "categories": ["work", "urgent"],
+  "is_completed": false,
   "created_at": "2024-01-15T10:30:00Z",
   "updated_at": null,
   "completed_at": null
@@ -204,25 +183,29 @@ Create a new todo.
 ```
 
 **Errors:**
-- 400: Invalid input
-- 422: Validation error
+| Status | Code | Description |
+|--------|------|-------------|
+| 400 | INVALID_INPUT | Missing or invalid fields |
+| 422 | VALIDATION_ERROR | Validation constraints failed |
 
 ---
 
-### GET /todos/{id}
+### GET /api/tasks/{id}
 
-Get a specific todo.
+Get a specific task by ID.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
 
 **Response: 200 OK**
 ```json
 {
-  "id": 1,
+  "id": "uuid-string",
   "title": "Complete project",
   "description": "Finish the todo app",
-  "status": "pending",
-  "priority": "high",
-  "due_date": "2024-01-20T00:00:00Z",
-  "categories": ["work", "urgent"],
+  "is_completed": false,
   "created_at": "2024-01-15T10:30:00Z",
   "updated_at": null,
   "completed_at": null
@@ -230,253 +213,114 @@ Get a specific todo.
 ```
 
 **Errors:**
-- 404: Todo not found
+| Status | Code | Description |
+|--------|------|-------------|
+| 404 | NOT_FOUND | Task not found or not owned by user |
 
 ---
 
-### PUT /todos/{id}
+### PUT /api/tasks/{id}
 
-Update a todo (full update).
+Update an existing task.
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
 
 **Request:**
 ```json
 {
+  "title": "Updated title",
+  "description": "Updated description"
+}
+```
+
+| Field | Type | Required | Constraints |
+|-------|------|----------|-------------|
+| title | string | No | 1-200 characters if provided |
+| description | string | No | Max 1000 characters |
+
+**Response: 200 OK**
+```json
+{
+  "id": "uuid-string",
   "title": "Updated title",
   "description": "Updated description",
-  "priority": "medium",
-  "due_date": "2024-01-25",
-  "categories": ["work"]
+  "is_completed": false,
+  "created_at": "2024-01-15T10:30:00Z",
+  "updated_at": "2024-01-16T08:00:00Z",
+  "completed_at": null
 }
 ```
 
-**Response: 200 OK**
-```json
-{
-  "id": 1,
-  "title": "Updated title",
-  ...
-  "updated_at": "2024-01-16T08:00:00Z"
-}
-```
+**Errors:**
+| Status | Code | Description |
+|--------|------|-------------|
+| 404 | NOT_FOUND | Task not found or not owned by user |
+| 422 | VALIDATION_ERROR | Validation constraints failed |
 
 ---
 
-### PATCH /todos/{id}
+### DELETE /api/tasks/{id}
 
-Partial update a todo.
+Delete a task.
 
-**Request:**
-```json
-{
-  "priority": "critical"
-}
+**Headers:**
 ```
-
-**Response: 200 OK**
-```json
-{
-  "id": 1,
-  "priority": "critical",
-  ...
-  "updated_at": "2024-01-16T08:00:00Z"
-}
+Authorization: Bearer <access_token>
 ```
-
----
-
-### DELETE /todos/{id}
-
-Delete a todo.
 
 **Response: 204 No Content**
 
 **Errors:**
-- 404: Todo not found
+| Status | Code | Description |
+|--------|------|-------------|
+| 404 | NOT_FOUND | Task not found or not owned by user |
 
 ---
 
-### POST /todos/{id}/complete
+### PATCH /api/tasks/{id}/complete
 
-Mark todo as completed.
+Toggle task completion status.
 
-**Response: 200 OK**
-```json
-{
-  "id": 1,
-  "status": "completed",
-  "completed_at": "2024-01-16T08:00:00Z",
-  ...
-}
+**Headers:**
 ```
-
----
-
-### POST /todos/{id}/uncomplete
-
-Mark todo as pending.
-
-**Response: 200 OK**
-```json
-{
-  "id": 1,
-  "status": "pending",
-  "completed_at": null,
-  ...
-}
-```
-
----
-
-### POST /todos/bulk/complete
-
-Complete multiple todos.
-
-**Request:**
-```json
-{
-  "ids": [1, 2, 3]
-}
-```
-
-**Response: 200 OK**
-```json
-{
-  "completed": 3,
-  "failed": []
-}
-```
-
----
-
-### POST /todos/bulk/delete
-
-Delete multiple todos.
-
-**Request:**
-```json
-{
-  "ids": [1, 2, 3]
-}
-```
-
-**Response: 200 OK**
-```json
-{
-  "deleted": 3,
-  "failed": []
-}
-```
-
----
-
-## Category Endpoints
-
-### GET /categories
-
-List all categories for current user.
-
-**Response: 200 OK**
-```json
-{
-  "items": [
-    {
-      "id": 1,
-      "name": "work",
-      "color": "#3b82f6",
-      "todo_count": 5
-    }
-  ]
-}
-```
-
----
-
-### POST /categories
-
-Create a new category.
-
-**Request:**
-```json
-{
-  "name": "personal",
-  "color": "#10b981"
-}
-```
-
-**Response: 201 Created**
-```json
-{
-  "id": 2,
-  "name": "personal",
-  "color": "#10b981",
-  "todo_count": 0
-}
-```
-
----
-
-### PUT /categories/{id}
-
-Update a category.
-
-**Request:**
-```json
-{
-  "name": "personal-updated",
-  "color": "#8b5cf6"
-}
+Authorization: Bearer <access_token>
 ```
 
 **Response: 200 OK**
 
----
+If task was pending, marks as completed:
+```json
+{
+  "id": "uuid-string",
+  "title": "Complete project",
+  "description": "Finish the todo app",
+  "is_completed": true,
+  "created_at": "2024-01-15T10:30:00Z",
+  "updated_at": "2024-01-16T08:00:00Z",
+  "completed_at": "2024-01-16T08:00:00Z"
+}
+```
 
-### DELETE /categories/{id}
-
-Delete a category.
-
-**Query Parameters:**
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| cascade | bool | Remove from all todos (default: false) |
-
-**Response: 204 No Content**
+If task was completed, marks as pending:
+```json
+{
+  "id": "uuid-string",
+  "title": "Complete project",
+  "description": "Finish the todo app",
+  "is_completed": false,
+  "created_at": "2024-01-15T10:30:00Z",
+  "updated_at": "2024-01-16T09:00:00Z",
+  "completed_at": null
+}
+```
 
 **Errors:**
-- 400: Category in use (if cascade=false)
-
----
-
-## Statistics Endpoints
-
-### GET /stats
-
-Get todo statistics for current user.
-
-**Response: 200 OK**
-```json
-{
-  "total": 42,
-  "pending": 30,
-  "completed": 10,
-  "archived": 2,
-  "overdue": 5,
-  "by_priority": {
-    "low": 10,
-    "medium": 20,
-    "high": 8,
-    "critical": 4
-  },
-  "by_category": {
-    "work": 25,
-    "personal": 12,
-    "urgent": 5
-  },
-  "completion_rate": 0.25,
-  "completed_this_week": 7,
-  "created_this_week": 12
-}
-```
+| Status | Code | Description |
+|--------|------|-------------|
+| 404 | NOT_FOUND | Task not found or not owned by user |
 
 ---
 
@@ -486,7 +330,7 @@ Get todo statistics for current user.
 ```json
 {
   "detail": "Invalid request body",
-  "code": "BAD_REQUEST"
+  "code": "INVALID_INPUT"
 }
 ```
 
@@ -498,19 +342,19 @@ Get todo statistics for current user.
 }
 ```
 
-### 403 Forbidden
-```json
-{
-  "detail": "Access denied",
-  "code": "FORBIDDEN"
-}
-```
-
 ### 404 Not Found
 ```json
 {
-  "detail": "Resource not found",
+  "detail": "Task not found",
   "code": "NOT_FOUND"
+}
+```
+
+### 409 Conflict
+```json
+{
+  "detail": "Email already registered",
+  "code": "EMAIL_EXISTS"
 }
 ```
 
@@ -522,18 +366,13 @@ Get todo statistics for current user.
   "errors": [
     {
       "field": "title",
-      "message": "Title is required"
+      "message": "Title cannot be empty"
+    },
+    {
+      "field": "title",
+      "message": "Title cannot exceed 200 characters"
     }
   ]
-}
-```
-
-### 429 Too Many Requests
-```json
-{
-  "detail": "Rate limit exceeded",
-  "code": "RATE_LIMITED",
-  "retry_after": 60
 }
 ```
 
@@ -543,4 +382,34 @@ Get todo statistics for current user.
   "detail": "Internal server error",
   "code": "INTERNAL_ERROR"
 }
+```
+
+---
+
+## API Documentation
+
+The FastAPI backend automatically generates interactive API documentation:
+
+- **Swagger UI**: `http://localhost:8000/docs`
+- **ReDoc**: `http://localhost:8000/redoc`
+- **OpenAPI JSON**: `http://localhost:8000/openapi.json`
+
+---
+
+## Rate Limiting (Future)
+
+| Endpoint Pattern | Limit |
+|-----------------|-------|
+| /api/auth/* | 10 requests/minute |
+| /api/tasks/* | 100 requests/minute |
+
+---
+
+## CORS Configuration
+
+```python
+origins = [
+    "http://localhost:3000",          # Local development
+    "https://your-app.vercel.app",    # Production frontend
+]
 ```

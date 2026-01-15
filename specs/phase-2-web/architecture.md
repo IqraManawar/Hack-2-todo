@@ -1,167 +1,159 @@
-# Phase 2: Web Application - Architecture
+# Phase 2: Full-Stack Web Application - Architecture
 
 ## System Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                         Frontend (React)                         │
+│                    Frontend (Next.js 16+)                        │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐ │
 │  │   Pages     │  │ Components  │  │     State Management    │ │
-│  │  - Login    │  │ - TodoList  │  │  - React Query (server) │ │
-│  │  - Register │  │ - TodoItem  │  │  - Zustand (client)     │ │
-│  │  - Dashboard│  │ - TodoForm  │  │                         │ │
-│  │  - Todos    │  │ - Filters   │  │                         │ │
+│  │ (App Router)│  │ - TaskList  │  │  - React Query/SWR      │ │
+│  │  - /login   │  │ - TaskItem  │  │  - Auth Context         │ │
+│  │  - /signup  │  │ - TaskForm  │  │  - Local Storage (JWT)  │ │
+│  │  - /tasks   │  │ - Header    │  │                         │ │
 │  └─────────────┘  └─────────────┘  └─────────────────────────┘ │
+│                              Vercel                              │
 └────────────────────────────┬────────────────────────────────────┘
-                             │ HTTP/REST
+                             │ HTTPS/REST
                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                      Backend (FastAPI)                           │
 │  ┌─────────────────────────────────────────────────────────────┐│
 │  │                    API Layer (Routers)                       ││
-│  │  /api/auth/*    /api/todos/*    /api/categories/*   /api/*  ││
+│  │  /api/auth/*              /api/tasks/*                       ││
+│  │  (Better Auth)            (Task CRUD)                        ││
 │  └──────────────────────────┬──────────────────────────────────┘│
 │                             │                                    │
 │  ┌──────────────────────────┴──────────────────────────────────┐│
 │  │                    Service Layer                             ││
-│  │  AuthService    TodoService    CategoryService    StatsServ  ││
+│  │  AuthService (Better Auth)         TaskService               ││
 │  └──────────────────────────┬──────────────────────────────────┘│
 │                             │                                    │
 │  ┌──────────────────────────┴──────────────────────────────────┐│
-│  │                   Repository Layer                           ││
-│  │  UserRepository  TodoRepository  CategoryRepository          ││
+│  │                   Repository Layer (SQLModel)                ││
+│  │  User (managed by Better Auth)      TaskRepository           ││
 │  └──────────────────────────┬──────────────────────────────────┘│
+│                      Railway / Render                            │
 └─────────────────────────────┼───────────────────────────────────┘
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                      PostgreSQL Database                         │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────────┐│
-│  │   users   │  │   todos   │  │ categories│  │todo_categories││
-│  └───────────┘  └───────────┘  └───────────┘  └───────────────┘│
+│                   Neon PostgreSQL (Serverless)                   │
+│  ┌───────────────────────┐  ┌───────────────────────────────┐  │
+│  │    users (Better Auth)│  │           tasks               │  │
+│  │    - id (UUID)        │  │    - id (UUID)                │  │
+│  │    - email            │  │    - user_id (FK)             │  │
+│  │    - password_hash    │  │    - title                    │  │
+│  │    - created_at       │  │    - description              │  │
+│  └───────────────────────┘  │    - is_completed             │  │
+│                             │    - created_at               │  │
+│                             │    - updated_at               │  │
+│                             │    - completed_at             │  │
+│                             └───────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-## Directory Structure
-
-### Backend
+## Monorepo Directory Structure
 
 ```
-src/backend/
-├── app/
-│   ├── __init__.py
-│   ├── main.py                 # FastAPI application
-│   ├── config.py               # Configuration settings
-│   ├── dependencies.py         # Dependency injection
-│   ├── api/
-│   │   ├── __init__.py
-│   │   ├── router.py           # Main API router
-│   │   └── v1/
-│   │       ├── __init__.py
-│   │       ├── auth.py         # Auth endpoints
-│   │       ├── todos.py        # Todo endpoints
-│   │       ├── categories.py   # Category endpoints
-│   │       └── stats.py        # Statistics endpoints
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── security.py         # JWT, password hashing
-│   │   └── exceptions.py       # Custom exceptions
-│   ├── models/
-│   │   ├── __init__.py
-│   │   ├── user.py             # User SQLAlchemy model
-│   │   ├── todo.py             # Todo SQLAlchemy model
-│   │   └── category.py         # Category SQLAlchemy model
-│   ├── schemas/
-│   │   ├── __init__.py
-│   │   ├── user.py             # User Pydantic schemas
-│   │   ├── todo.py             # Todo Pydantic schemas
-│   │   ├── category.py         # Category Pydantic schemas
-│   │   └── token.py            # Token schemas
-│   ├── services/
-│   │   ├── __init__.py
-│   │   ├── auth_service.py
-│   │   ├── todo_service.py
-│   │   └── category_service.py
-│   ├── repositories/
-│   │   ├── __init__.py
-│   │   ├── base.py
-│   │   ├── user_repository.py
-│   │   ├── todo_repository.py
-│   │   └── category_repository.py
-│   └── db/
-│       ├── __init__.py
-│       ├── session.py          # Database session
-│       └── migrations/         # Alembic migrations
-├── tests/
-│   ├── __init__.py
-│   ├── conftest.py
-│   ├── test_auth.py
-│   ├── test_todos.py
-│   └── test_categories.py
-├── alembic.ini
-├── requirements.txt
-└── Dockerfile
-```
-
-### Frontend
-
-```
-src/frontend/
-├── public/
-│   └── index.html
-├── src/
-│   ├── main.tsx               # Entry point
-│   ├── App.tsx                # Root component
-│   ├── api/
-│   │   ├── client.ts          # Axios instance
-│   │   ├── auth.ts            # Auth API calls
-│   │   ├── todos.ts           # Todo API calls
-│   │   └── categories.ts      # Category API calls
+/
+├── frontend/                      # Next.js Application
+│   ├── app/                       # App Router pages
+│   │   ├── layout.tsx            # Root layout
+│   │   ├── page.tsx              # Home (redirect to /tasks)
+│   │   ├── login/
+│   │   │   └── page.tsx          # Login page
+│   │   ├── signup/
+│   │   │   └── page.tsx          # Signup page
+│   │   └── tasks/
+│   │       ├── page.tsx          # Task list page
+│   │       └── [id]/
+│   │           └── page.tsx      # Task detail/edit page
 │   ├── components/
-│   │   ├── common/
-│   │   │   ├── Button.tsx
-│   │   │   ├── Input.tsx
-│   │   │   ├── Modal.tsx
-│   │   │   └── ...
-│   │   ├── todo/
-│   │   │   ├── TodoList.tsx
-│   │   │   ├── TodoItem.tsx
-│   │   │   ├── TodoForm.tsx
-│   │   │   └── TodoFilters.tsx
 │   │   ├── auth/
 │   │   │   ├── LoginForm.tsx
-│   │   │   └── RegisterForm.tsx
-│   │   └── layout/
-│   │       ├── Header.tsx
-│   │       ├── Sidebar.tsx
-│   │       └── Layout.tsx
-│   ├── pages/
-│   │   ├── LoginPage.tsx
-│   │   ├── RegisterPage.tsx
-│   │   ├── DashboardPage.tsx
-│   │   └── TodosPage.tsx
+│   │   │   └── SignupForm.tsx
+│   │   ├── tasks/
+│   │   │   ├── TaskList.tsx
+│   │   │   ├── TaskItem.tsx
+│   │   │   ├── TaskForm.tsx
+│   │   │   └── TaskFilters.tsx
+│   │   └── ui/
+│   │       ├── Button.tsx
+│   │       ├── Input.tsx
+│   │       ├── Modal.tsx
+│   │       └── Header.tsx
+│   ├── lib/
+│   │   ├── api.ts                # API client (fetch wrapper)
+│   │   ├── auth.ts               # Auth utilities
+│   │   └── utils.ts              # Helper functions
 │   ├── hooks/
-│   │   ├── useAuth.ts
-│   │   ├── useTodos.ts
-│   │   └── useCategories.ts
-│   ├── store/
-│   │   ├── authStore.ts
-│   │   └── uiStore.ts
+│   │   ├── useAuth.ts            # Auth state hook
+│   │   └── useTasks.ts           # Tasks data hook
 │   ├── types/
-│   │   ├── todo.ts
-│   │   ├── user.ts
-│   │   └── api.ts
-│   └── utils/
-│       ├── date.ts
-│       └── validation.ts
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-├── tailwind.config.js
-└── Dockerfile
+│   │   ├── task.ts               # Task TypeScript types
+│   │   └── auth.ts               # Auth TypeScript types
+│   ├── public/
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── tailwind.config.js
+│   ├── next.config.js
+│   └── .env.local                # Frontend environment variables
+│
+├── backend/                       # FastAPI Application
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py               # FastAPI application entry
+│   │   ├── config.py             # Configuration settings
+│   │   ├── dependencies.py       # Dependency injection
+│   │   ├── api/
+│   │   │   ├── __init__.py
+│   │   │   ├── router.py         # Main API router
+│   │   │   ├── auth.py           # Auth endpoints (Better Auth)
+│   │   │   └── tasks.py          # Task endpoints
+│   │   ├── core/
+│   │   │   ├── __init__.py
+│   │   │   ├── security.py       # JWT validation
+│   │   │   └── exceptions.py     # Custom exceptions
+│   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   ├── user.py           # User SQLModel (Better Auth)
+│   │   │   └── task.py           # Task SQLModel
+│   │   ├── schemas/
+│   │   │   ├── __init__.py
+│   │   │   ├── task.py           # Task Pydantic schemas
+│   │   │   └── auth.py           # Auth Pydantic schemas
+│   │   ├── services/
+│   │   │   ├── __init__.py
+│   │   │   └── task_service.py   # Task business logic
+│   │   └── db/
+│   │       ├── __init__.py
+│   │       └── session.py        # Database session (Neon)
+│   ├── tests/
+│   │   ├── __init__.py
+│   │   ├── conftest.py           # Test fixtures
+│   │   ├── test_auth.py
+│   │   └── test_tasks.py
+│   ├── requirements.txt
+│   ├── pyproject.toml
+│   └── .env                      # Backend environment variables
+│
+├── specs/                         # Specifications
+│   └── phase-2-web/
+│       ├── overview.md
+│       ├── requirements.md
+│       ├── architecture.md
+│       ├── api.md
+│       ├── data-models.md
+│       └── acceptance.md
+│
+├── docker-compose.yml            # Local development setup
+├── README.md
+├── CLAUDE.md
+└── CONSTITUTION.md
 ```
 
-## Docker Compose Setup
+## Docker Compose Setup (Local Development)
 
 ```yaml
 # docker-compose.yml
@@ -169,24 +161,32 @@ version: '3.8'
 
 services:
   backend:
-    build: ./src/backend
+    build: ./backend
     ports:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql://user:pass@db:5432/todos
-      - JWT_SECRET=secret
+      - JWT_SECRET=${JWT_SECRET}
+      - FRONTEND_URL=http://localhost:3000
     depends_on:
       - db
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   frontend:
-    build: ./src/frontend
+    build: ./frontend
     ports:
       - "3000:3000"
     environment:
-      - VITE_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev
 
   db:
-    image: postgres:15
+    image: postgres:16
     environment:
       - POSTGRES_USER=user
       - POSTGRES_PASSWORD=pass
@@ -203,54 +203,123 @@ volumes:
 ## Authentication Flow
 
 ```
-┌──────────┐          ┌──────────┐          ┌──────────┐
-│  Client  │          │  Backend │          │    DB    │
-└────┬─────┘          └────┬─────┘          └────┬─────┘
-     │                     │                     │
-     │  POST /auth/login   │                     │
-     │  {email, password}  │                     │
-     │────────────────────>│                     │
-     │                     │   Verify user       │
-     │                     │────────────────────>│
-     │                     │<────────────────────│
-     │                     │   Hash password     │
-     │                     │   Generate JWT      │
-     │  {access, refresh}  │                     │
-     │<────────────────────│                     │
-     │                     │                     │
-     │  GET /api/todos     │                     │
-     │  Auth: Bearer JWT   │                     │
-     │────────────────────>│                     │
-     │                     │   Validate JWT      │
-     │                     │   Extract user_id   │
-     │                     │────────────────────>│
-     │     [todos]         │<────────────────────│
-     │<────────────────────│                     │
+┌──────────────┐        ┌──────────────┐        ┌──────────────┐
+│   Frontend   │        │   Backend    │        │   Neon DB    │
+│  (Next.js)   │        │  (FastAPI)   │        │ (PostgreSQL) │
+└──────┬───────┘        └──────┬───────┘        └──────┬───────┘
+       │                       │                       │
+       │  POST /api/auth/signup                        │
+       │  {email, password}    │                       │
+       │──────────────────────>│                       │
+       │                       │   Insert user         │
+       │                       │──────────────────────>│
+       │                       │<──────────────────────│
+       │                       │   Generate JWT        │
+       │  {access_token, user} │                       │
+       │<──────────────────────│                       │
+       │                       │                       │
+       │  Store token in       │                       │
+       │  localStorage         │                       │
+       │                       │                       │
+       │  GET /api/tasks       │                       │
+       │  Authorization: Bearer│JWT                    │
+       │──────────────────────>│                       │
+       │                       │   Validate JWT        │
+       │                       │   Extract user_id     │
+       │                       │   Query tasks         │
+       │                       │──────────────────────>│
+       │     [tasks]           │<──────────────────────│
+       │<──────────────────────│                       │
 ```
 
-## API Versioning
+## API Request Flow
 
-- All API routes prefixed with `/api/v1/`
-- Allows for future breaking changes
-- Version in URL, not header
+```
+Request → CORS Middleware → Auth Middleware → Router → Service → Repository → Database
+                                ↓
+                         JWT Validation
+                         User Extraction
+```
 
-## Error Handling
+## Environment Variables
 
+### Frontend (.env.local)
+```
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+### Backend (.env)
+```
+DATABASE_URL=postgresql://user:pass@localhost:5432/todos
+# For Neon: postgresql://user:pass@ep-xxx.us-east-1.aws.neon.tech/todos?sslmode=require
+
+JWT_SECRET=your-secret-key-here
+JWT_ALGORITHM=HS256
+JWT_EXPIRATION_HOURS=1
+
+FRONTEND_URL=http://localhost:3000
+# For production: https://your-app.vercel.app
+
+DEBUG=true
+```
+
+## Deployment Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         Production                               │
+│                                                                  │
+│  ┌─────────────────────┐     ┌─────────────────────┐           │
+│  │       Vercel        │     │   Railway/Render    │           │
+│  │    (Next.js SSR)    │────>│     (FastAPI)       │           │
+│  │                     │     │                     │           │
+│  │  - Edge functions   │     │  - Auto-scaling     │           │
+│  │  - CDN caching      │     │  - Health checks    │           │
+│  │  - SSL automatic    │     │  - SSL automatic    │           │
+│  └─────────────────────┘     └──────────┬──────────┘           │
+│                                         │                       │
+│                              ┌──────────▼──────────┐           │
+│                              │   Neon PostgreSQL   │           │
+│                              │    (Serverless)     │           │
+│                              │                     │           │
+│                              │  - Auto-scaling     │           │
+│                              │  - Branching        │           │
+│                              │  - Connection pool  │           │
+│                              └─────────────────────┘           │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+## Error Handling Strategy
+
+### Backend
 ```python
-# Standard error response
+# Standard error response format
 {
     "detail": "Human readable message",
-    "code": "ERROR_CODE",
-    "errors": [  # Optional, for validation errors
-        {"field": "email", "message": "Invalid email format"}
+    "code": "ERROR_CODE"
+}
+
+# Validation error format
+{
+    "detail": "Validation error",
+    "code": "VALIDATION_ERROR",
+    "errors": [
+        {"field": "title", "message": "Title is required"}
     ]
 }
 ```
 
-## Middleware Stack
+### Frontend
+- Global error boundary for unexpected errors
+- Toast notifications for API errors
+- Form-level validation errors
+- Loading states for async operations
 
-1. CORS middleware
-2. Request ID middleware
-3. Logging middleware
-4. Authentication middleware
-5. Rate limiting middleware
+## Security Considerations
+
+1. **JWT Tokens**: Short expiration (1 hour), stored in localStorage
+2. **CORS**: Restricted to frontend domain only
+3. **SQL Injection**: SQLModel with parameterized queries
+4. **XSS**: React's automatic escaping + CSP headers
+5. **Password**: Hashed by Better Auth (bcrypt)
+6. **HTTPS**: Enforced in production (Vercel/Railway)

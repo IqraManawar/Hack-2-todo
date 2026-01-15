@@ -4,20 +4,22 @@
 
 This is the "Evolution of Todo" hackathon project - a spec-driven development project transforming a simple console app into a cloud-native AI-powered distributed system.
 
-## Current Phase: Phase 1 - In-Memory Console Application
+## Current Phase: Phase 2 - Full-Stack Web Application
 
 ### Objective
-Build a Python command-line todo application with in-memory storage that demonstrates all 5 basic CRUD operations.
+Transform the Phase 1 console app into a production-ready full-stack web application with FastAPI backend, Next.js frontend, PostgreSQL database, and JWT authentication.
 
 ### Technology Stack
-- Python 3.13+
-- UV package manager
-- No external dependencies for Phase 1
+- **Backend**: FastAPI, SQLModel, Python 3.11+
+- **Frontend**: Next.js 14, TypeScript, Tailwind CSS, React Hook Form, SWR
+- **Database**: PostgreSQL (Neon serverless) / SQLite (local dev)
+- **Auth**: JWT tokens with bcrypt password hashing
+- **Deployment**: Docker Compose (local), Vercel + Railway (production)
 
 ## Development Approach
 
 ### Spec-Driven Development
-1. **Read specifications first** - All specs are in `/specs/phase-1-console/`
+1. **Read specifications first** - All specs are in `/specs/phase-2-web/`
 2. **Generate code from specs** - Use the detailed specs to generate implementation
 3. **Iterate on specs if needed** - If code doesn't meet requirements, refine specs first
 
@@ -27,161 +29,201 @@ Build a Python command-line todo application with in-memory storage that demonst
 |------|---------|
 | `overview.md` | Project goals and structure |
 | `requirements.md` | Functional and non-functional requirements |
-| `architecture.md` | Module structure and design patterns |
-| `data-models.md` | Task dataclass and storage model |
-| `cli-interface.md` | Menu system and user interactions |
+| `architecture.md` | System design and structure |
+| `data-models.md` | Database models and schemas |
+| `api.md` | REST API endpoints |
 | `acceptance.md` | Checklist of acceptance criteria |
+| `PLAN.md` | Implementation plan |
+| `TASKS.md` | Task tracking |
 
 ## Project Structure
 
 ```
 /
-├── specs/phase-1-console/    # Specifications (READ FIRST)
-├── src/
-│   ├── __init__.py           # Package marker
-│   ├── main.py               # Entry point
-│   ├── models.py             # Task dataclass
-│   ├── storage.py            # In-memory storage
-│   └── ui.py                 # Menu and handlers
-├── pyproject.toml            # UV configuration
-├── README.md                 # Setup instructions
-├── CLAUDE.md                 # This file
-└── CONSTITUTION.md           # Project principles
+├── backend/                  # FastAPI application
+│   ├── app/
+│   │   ├── main.py          # FastAPI entry point
+│   │   ├── config.py        # Settings from environment
+│   │   ├── api/             # API routes
+│   │   │   ├── deps.py      # Dependencies (auth, db)
+│   │   │   └── v1/          # API version 1
+│   │   │       ├── auth.py  # Auth endpoints
+│   │   │       └── tasks.py # Task endpoints
+│   │   ├── core/            # Security utilities
+│   │   │   └── security.py  # JWT, bcrypt
+│   │   ├── db/              # Database session
+│   │   │   └── session.py   # SQLModel engine
+│   │   ├── models/          # SQLModel models
+│   │   │   ├── user.py      # User model
+│   │   │   └── task.py      # Task model
+│   │   └── schemas/         # Pydantic schemas
+│   │       ├── auth.py      # Auth schemas
+│   │       └── task.py      # Task schemas
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/                 # Next.js application
+│   ├── app/                 # App Router pages
+│   │   ├── layout.tsx       # Root layout
+│   │   ├── page.tsx         # Home redirect
+│   │   ├── (auth)/          # Auth pages
+│   │   │   ├── login/
+│   │   │   └── signup/
+│   │   └── (protected)/     # Protected pages
+│   │       ├── layout.tsx   # Auth check
+│   │       └── tasks/       # Task management
+│   ├── components/          # React components
+│   │   ├── ui/             # Reusable UI
+│   │   ├── auth/           # Auth forms
+│   │   └── tasks/          # Task components
+│   ├── hooks/              # Custom hooks
+│   ├── lib/                # Utilities
+│   │   ├── api.ts          # API client
+│   │   └── auth-context.tsx # Auth provider
+│   ├── types/              # TypeScript types
+│   └── Dockerfile
+├── specs/                   # Specifications
+├── docker-compose.yml       # Local development
+├── .env.example            # Environment template
+├── README.md               # Setup instructions
+├── CLAUDE.md               # This file
+└── CONSTITUTION.md         # Project principles
 ```
-
-## Implementation Guidelines
-
-### 1. Start with Entry Point
-```bash
-# The application should run with:
-uv run python src/main.py
-```
-
-### 2. Follow Module Responsibilities
-
-**main.py**
-- Minimal entry point
-- Import and call `run_app()` from ui
-
-**models.py**
-- Task dataclass with all fields
-- Type hints required
-
-**storage.py**
-- TaskStorage class with CRUD methods
-- Dictionary-based storage
-- Auto-incrementing ID
-
-**ui.py**
-- Menu display and routing
-- Input validation
-- User feedback messages
-
-### 3. Code Quality Requirements
-- Type hints on all functions
-- Docstrings on modules and public functions
-- PEP 8 formatting
-- No unused imports
-
-## Features to Implement
-
-### 1. Add Task
-- Prompt for title (required, 1-200 chars)
-- Prompt for description (optional, max 1000 chars)
-- Assign unique ID and timestamp
-- Display confirmation
-
-### 2. View Task List
-- Display all tasks with formatting
-- Show ID, title, description, status, created time
-- Handle empty state
-
-### 3. Update Task
-- Show task list for selection
-- Allow editing title/description
-- Keep current value if Enter pressed
-- Update timestamp
-
-### 4. Delete Task
-- Show task list for selection
-- Confirm before deletion
-- Remove from storage
-
-### 5. Mark Complete/Incomplete
-- Show task list for selection
-- Toggle completion status
-- Update completion timestamp
-
-### 6. Exit
-- Display goodbye message
-- Exit cleanly
-
-## Menu Format
-
-```
-╔════════════════════════════════╗
-║       TODO APPLICATION         ║
-╠════════════════════════════════╣
-║  1. Add Task                   ║
-║  2. View Task List             ║
-║  3. Update Task                ║
-║  4. Delete Task                ║
-║  5. Mark Complete/Incomplete   ║
-║  6. Exit                       ║
-╚════════════════════════════════╝
-Enter your choice (1-6):
-```
-
-## Validation Rules
-
-| Field | Rule |
-|-------|------|
-| Title | Required, 1-200 characters, no whitespace-only |
-| Description | Optional, max 1000 characters |
-| Menu choice | Integer 1-6 |
-| Task ID | Must exist in storage |
-| Delete confirm | Must be 'y' or 'Y' |
-
-## Error Messages
-
-| Situation | Message |
-|-----------|---------|
-| Empty title | "Title cannot be empty." |
-| Title too long | "Title cannot exceed 200 characters." |
-| Description too long | "Description cannot exceed 1000 characters." |
-| Invalid menu choice | "Invalid choice. Please enter a number between 1 and 6." |
-| Task not found | "Task #[ID] not found." |
-| No tasks | "No tasks found. Add a task to get started!" |
 
 ## Running the Application
 
+### Option 1: Docker Compose (Recommended)
 ```bash
-# Initialize UV project (if needed)
-uv init
+# Start all services
+docker compose up
 
-# Run the application
-uv run python src/main.py
+# Access:
+# - Frontend: http://localhost:3000
+# - Backend: http://localhost:8000
+# - API Docs: http://localhost:8000/docs
 ```
+
+### Option 2: Manual Setup
+
+**Backend:**
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp ../.env.example .env
+uvicorn app.main:app --reload
+```
+
+**Frontend:**
+```bash
+cd frontend
+npm install
+echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
+npm run dev
+```
+
+## API Endpoints
+
+### Authentication
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | /api/auth/signup | Register new user (201) |
+| POST | /api/auth/login | Login, returns JWT (200) |
+| GET | /api/auth/me | Get current user (requires auth) |
+
+### Tasks (all require authentication)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | /api/tasks | List user's tasks |
+| POST | /api/tasks | Create task (201) |
+| GET | /api/tasks/{id} | Get task by ID |
+| PUT | /api/tasks/{id} | Update task |
+| DELETE | /api/tasks/{id} | Delete task (204) |
+| PATCH | /api/tasks/{id}/complete | Toggle completion |
+
+## Data Models
+
+### User
+```python
+class User(SQLModel, table=True):
+    id: UUID (primary key)
+    email: str (unique)
+    password_hash: str
+    created_at: datetime
+```
+
+### Task
+```python
+class Task(SQLModel, table=True):
+    id: UUID (primary key)
+    user_id: UUID (foreign key)
+    title: str (1-200 chars)
+    description: str | None (max 1000 chars)
+    is_completed: bool
+    created_at: datetime
+    updated_at: datetime | None
+    completed_at: datetime | None
+```
+
+## Environment Variables
+
+### Backend (.env)
+```
+DATABASE_URL=sqlite:///./todos.db  # or postgresql://...
+JWT_SECRET=your-secret-key
+JWT_ALGORITHM=HS256
+JWT_EXPIRATION_HOURS=1
+FRONTEND_URL=http://localhost:3000
+DEBUG=true
+```
+
+### Frontend (.env.local)
+```
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+## Security Features
+
+- JWT tokens with configurable expiration
+- bcrypt password hashing
+- User isolation (users only see their own tasks)
+- CORS configured for frontend origin
+- 401 responses redirect to login
+- Input validation on both client and server
+
+## Code Quality Requirements
+
+- Type hints on all Python functions
+- TypeScript strict mode for frontend
+- Proper error handling
+- Loading and error states in UI
+- Responsive design (mobile-first)
+- Accessible (ARIA labels, keyboard navigation)
 
 ## Testing Checklist
 
-Before considering Phase 1 complete:
+Before considering Phase 2 complete:
 
-1. [ ] Application starts without errors
-2. [ ] Menu displays correctly
-3. [ ] Add Task works with validation
-4. [ ] View Task List shows correct format
-5. [ ] Update Task preserves data correctly
-6. [ ] Delete Task requires confirmation
-7. [ ] Mark Complete toggles status
-8. [ ] Exit closes cleanly
-9. [ ] All edge cases handled (empty list, invalid ID, etc.)
-10. [ ] No crashes on any input
+- [x] Application starts without errors
+- [x] User can sign up
+- [x] User can log in
+- [x] User can log out
+- [x] User can create tasks
+- [x] User can view task list
+- [x] User can update tasks
+- [x] User can delete tasks
+- [x] User can toggle task completion
+- [x] Tasks are isolated per user
+- [x] Protected routes redirect to login
+- [x] Token persists on refresh
+- [x] Form validation works
+- [x] Error states handled
+- [x] Responsive on all screen sizes
+- [ ] Deployed to Vercel/Railway
 
 ## Next Phase
 
-After Phase 1 is complete, proceed to Phase 2: Web Application
-- FastAPI backend
-- React frontend
-- PostgreSQL database
-- JWT authentication
+After Phase 2 is complete, proceed to Phase 3: AI Chatbot
+- MCP tools integration
+- Natural language task management
+- Claude as the interface

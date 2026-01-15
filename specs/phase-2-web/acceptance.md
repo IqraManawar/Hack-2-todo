@@ -1,229 +1,266 @@
-# Phase 2: Web Application - Acceptance Criteria
+# Phase 2: Full-Stack Web Application - Acceptance Criteria
 
-## AC-1: Authentication
+## AC-1: User Authentication
 
-### AC-1.1: Registration
-- [ ] User can register with valid email, password, and name
-- [ ] Password validation enforces complexity rules
-- [ ] Duplicate email shows appropriate error
-- [ ] Successful registration returns user data (no password)
+### AC-1.1: User Signup
+- [ ] User can register with valid email and password
+- [ ] Password minimum 8 characters enforced
+- [ ] Duplicate email shows appropriate error (409 Conflict)
+- [ ] Successful registration returns JWT token and user data
+- [ ] User is automatically logged in after signup
 
-### AC-1.2: Login
-- [ ] Valid credentials return access and refresh tokens
-- [ ] Invalid credentials return 401 error
-- [ ] Tokens have correct expiration times
-- [ ] Access token works for protected endpoints
+### AC-1.2: User Login
+- [ ] Valid credentials return JWT access token
+- [ ] Invalid credentials return 401 error with message
+- [ ] Token includes user ID in payload
+- [ ] Token has correct expiration (1 hour)
 
-### AC-1.3: Token Management
-- [ ] Refresh token endpoint returns new access token
-- [ ] Expired refresh token returns 401
-- [ ] Logout invalidates refresh token
-- [ ] Revoked refresh token cannot be used
+### AC-1.3: Protected Routes
+- [ ] API endpoints without token return 401
+- [ ] API endpoints with invalid token return 401
+- [ ] API endpoints with expired token return 401
+- [ ] Valid token grants access to protected endpoints
 
-### AC-1.4: Protected Routes
-- [ ] Endpoints without token return 401
-- [ ] Endpoints with invalid token return 401
-- [ ] Endpoints with expired token return 401
+### AC-1.4: Logout
+- [ ] Logout clears token from frontend storage
+- [ ] User is redirected to login page
+- [ ] Protected routes become inaccessible
 
-## AC-2: Todo API
+---
 
-### AC-2.1: Create Todo
-- [ ] POST /todos creates new todo
-- [ ] Todo is associated with authenticated user
-- [ ] All optional fields work correctly
-- [ ] Invalid input returns 422 with field errors
-- [ ] Created todo is returned with ID
+## AC-2: Task API
 
-### AC-2.2: List Todos
-- [ ] GET /todos returns only user's todos
-- [ ] Pagination works (limit/offset)
-- [ ] Status filter works
-- [ ] Priority filter works
-- [ ] Category filter works
-- [ ] Search works on title and description
-- [ ] Sorting works (created, due, priority)
-- [ ] Order (asc/desc) works
+### AC-2.1: List Tasks (GET /api/tasks)
+- [ ] Returns only authenticated user's tasks
+- [ ] Returns empty array when no tasks exist
+- [ ] Returns total count with tasks
+- [ ] Tasks sorted by created_at descending (newest first)
+- [ ] Optional status filter works (all/pending/completed)
 
-### AC-2.3: Get/Update/Delete Todo
-- [ ] GET /todos/{id} returns todo details
-- [ ] Cannot access other user's todos (404)
-- [ ] PUT updates all fields
-- [ ] PATCH updates only specified fields
-- [ ] DELETE removes todo
-- [ ] updated_at is set on updates
+### AC-2.2: Create Task (POST /api/tasks)
+- [ ] Creates task with valid title
+- [ ] Task associated with authenticated user
+- [ ] Description is optional
+- [ ] Returns created task with generated UUID
+- [ ] Empty/whitespace title returns 422 error
+- [ ] Title over 200 chars returns 422 error
+- [ ] Description over 1000 chars returns 422 error
 
-### AC-2.4: Complete/Uncomplete
-- [ ] POST /todos/{id}/complete marks as completed
-- [ ] completed_at timestamp is set
-- [ ] POST /todos/{id}/uncomplete marks as pending
-- [ ] completed_at is cleared
+### AC-2.3: Get Task (GET /api/tasks/{id})
+- [ ] Returns task details for valid ID
+- [ ] Returns 404 for non-existent task
+- [ ] Returns 404 for task owned by different user (not 403)
+- [ ] Invalid UUID format returns 422 error
 
-### AC-2.5: Bulk Operations
-- [ ] Bulk complete works for multiple IDs
-- [ ] Bulk delete works for multiple IDs
-- [ ] Only user's todos are affected
-- [ ] Invalid IDs are reported in response
+### AC-2.4: Update Task (PUT /api/tasks/{id})
+- [ ] Updates title when provided
+- [ ] Updates description when provided
+- [ ] Sets updated_at timestamp on change
+- [ ] Returns 404 for non-existent task
+- [ ] Returns 404 for task owned by different user
+- [ ] Validation errors return 422
 
-## AC-3: Category API
+### AC-2.5: Delete Task (DELETE /api/tasks/{id})
+- [ ] Deletes task and returns 204 No Content
+- [ ] Returns 404 for non-existent task
+- [ ] Returns 404 for task owned by different user
+- [ ] Deleted task no longer appears in list
 
-### AC-3.1: Category CRUD
-- [ ] List returns user's categories with todo counts
-- [ ] Create adds new category
-- [ ] Update changes name/color
-- [ ] Delete removes category
-- [ ] Cannot create duplicate category names
+### AC-2.6: Toggle Completion (PATCH /api/tasks/{id}/complete)
+- [ ] Toggles is_completed from false to true
+- [ ] Toggles is_completed from true to false
+- [ ] Sets completed_at when marking complete
+- [ ] Clears completed_at when marking incomplete
+- [ ] Sets updated_at on toggle
+- [ ] Returns updated task
 
-### AC-3.2: Category-Todo Relationship
-- [ ] Assigning category to todo works
-- [ ] Multiple categories per todo works
-- [ ] Deleting category removes from todos
+---
 
-## AC-4: Statistics API
+## AC-3: Frontend - Authentication Pages
 
-### AC-4.1: User Statistics
-- [ ] Returns accurate total count
-- [ ] Returns accurate status breakdown
-- [ ] Returns accurate priority breakdown
-- [ ] Returns accurate category breakdown
-- [ ] Returns completion rate
-- [ ] Returns overdue count
+### AC-3.1: Login Page
+- [ ] Email input with validation
+- [ ] Password input (masked)
+- [ ] Submit button triggers login
+- [ ] Loading state during API call
+- [ ] Error message for invalid credentials
+- [ ] Redirect to /tasks on success
+- [ ] Link to signup page
 
-## AC-5: Frontend - Authentication
-
-### AC-5.1: Login Page
-- [ ] Login form with email and password
-- [ ] Form validation on submit
-- [ ] Error messages for invalid credentials
-- [ ] Redirect to dashboard on success
-- [ ] Link to registration page
-
-### AC-5.2: Registration Page
-- [ ] Registration form with all fields
+### AC-3.2: Signup Page
+- [ ] Email input with validation
+- [ ] Password input (masked, min 8 chars)
 - [ ] Password confirmation field
-- [ ] Form validation with error messages
-- [ ] Success message and redirect to login
+- [ ] Submit button triggers registration
+- [ ] Loading state during API call
+- [ ] Error messages for validation failures
+- [ ] Redirect to /tasks on success
 - [ ] Link to login page
 
-### AC-5.3: Auth State
-- [ ] User stays logged in on refresh (token persistence)
-- [ ] Logout clears tokens and redirects
-- [ ] Protected routes redirect to login
+### AC-3.3: Auth State Persistence
+- [ ] Token stored in localStorage
+- [ ] User stays logged in on page refresh
+- [ ] Expired token triggers re-authentication
 
-## AC-6: Frontend - Todo Management
+---
 
-### AC-6.1: Todo List
-- [ ] Displays todos in list format
-- [ ] Shows status, priority, due date, title
-- [ ] Color-coded priorities
-- [ ] Overdue items highlighted
-- [ ] Empty state message when no todos
+## AC-4: Frontend - Task Management
 
-### AC-6.2: Filtering and Sorting
-- [ ] Status filter dropdown works
-- [ ] Priority filter dropdown works
-- [ ] Category filter works
-- [ ] Search input filters in real-time
-- [ ] Sort controls work
+### AC-4.1: Task List Page
+- [ ] Displays all user's tasks
+- [ ] Shows task title prominently
+- [ ] Shows description (or preview)
+- [ ] Shows completion status (checkbox/icon)
+- [ ] Empty state when no tasks
+- [ ] Loading state while fetching
 
-### AC-6.3: Todo Actions
-- [ ] Complete/uncomplete with single click
-- [ ] Delete with confirmation
-- [ ] Edit opens form/modal
-- [ ] Quick actions are intuitive
+### AC-4.2: Create Task
+- [ ] Add task button/form visible
+- [ ] Title input (required)
+- [ ] Description input (optional)
+- [ ] Submit creates task via API
+- [ ] New task appears in list immediately
+- [ ] Form clears after successful creation
+- [ ] Validation errors displayed
 
-### AC-6.4: Create/Edit Form
-- [ ] All fields present and functional
-- [ ] Date picker for due date
-- [ ] Priority selector
-- [ ] Category multi-select
-- [ ] Form validation
-- [ ] Submit creates/updates todo
+### AC-4.3: Update Task
+- [ ] Edit button on each task
+- [ ] Opens edit form/modal
+- [ ] Pre-filled with current values
+- [ ] Save button updates task
+- [ ] Cancel button discards changes
+- [ ] Updated task reflects changes
 
-### AC-6.5: Dashboard
-- [ ] Shows statistics summary
-- [ ] Shows recent todos
-- [ ] Shows overdue todos (if any)
-- [ ] Quick add todo button
+### AC-4.4: Delete Task
+- [ ] Delete button on each task
+- [ ] Confirmation dialog before deletion
+- [ ] Task removed from list on confirm
+- [ ] Cancel keeps task in list
 
-## AC-7: Non-Functional
+### AC-4.5: Toggle Completion
+- [ ] Checkbox or toggle on each task
+- [ ] Click toggles completion status
+- [ ] Visual feedback (strikethrough/checkmark)
+- [ ] API called on toggle
+- [ ] Optimistic update for responsiveness
 
-### AC-7.1: Performance
-- [ ] API responses <200ms (local)
-- [ ] Frontend loads <2s
+### AC-4.6: Real-time Updates
+- [ ] List refreshes on page focus/visibility
+- [ ] OR: Polling updates every 30 seconds
+- [ ] OR: Optimistic updates with server sync
+
+---
+
+## AC-5: Non-Functional Requirements
+
+### AC-5.1: Performance
+- [ ] API responses <200ms (local development)
+- [ ] Frontend initial load <2 seconds
 - [ ] No UI jank during interactions
+- [ ] Efficient re-renders (no unnecessary)
 
-### AC-7.2: Responsiveness
-- [ ] Works on mobile (320px)
-- [ ] Works on tablet (768px)
-- [ ] Works on desktop (1024px+)
-- [ ] Touch-friendly interactions
+### AC-5.2: Responsiveness
+- [ ] Works on mobile (320px width)
+- [ ] Works on tablet (768px width)
+- [ ] Works on desktop (1024px+ width)
+- [ ] Touch-friendly tap targets (44px min)
+- [ ] Readable text at all sizes
 
-### AC-7.3: Accessibility
-- [ ] All forms have labels
+### AC-5.3: Accessibility
+- [ ] All form inputs have labels
 - [ ] Keyboard navigation works
 - [ ] Focus indicators visible
 - [ ] Error messages associated with fields
+- [ ] Color is not sole indicator of state
 
-### AC-7.4: Security
-- [ ] Passwords are hashed
-- [ ] JWT tokens have short expiry
-- [ ] CORS is configured correctly
-- [ ] No sensitive data in frontend logs
+### AC-5.4: Security
+- [ ] Passwords hashed (Better Auth)
+- [ ] JWT tokens have reasonable expiry
+- [ ] CORS configured correctly
+- [ ] No sensitive data in console logs
+- [ ] HTTPS in production
 
-## AC-8: Docker Setup
+---
 
-### AC-8.1: Docker Compose
+## AC-6: Deployment
+
+### AC-6.1: Local Development (Docker Compose)
 - [ ] `docker compose up` starts all services
-- [ ] Backend is accessible at localhost:8000
-- [ ] Frontend is accessible at localhost:3000
+- [ ] Backend accessible at localhost:8000
+- [ ] Frontend accessible at localhost:3000
 - [ ] Database persists between restarts
-- [ ] Hot reload works in development
+- [ ] Hot reload works for development
+
+### AC-6.2: Production Deployment
+- [ ] Frontend deployed to Vercel
+- [ ] Backend deployed to Railway/Render
+- [ ] Database on Neon PostgreSQL
+- [ ] Environment variables configured
+- [ ] HTTPS working on all endpoints
+- [ ] CORS allows production frontend
+
+---
 
 ## Test Scenarios
 
-### Scenario 1: New User Workflow
+### Scenario 1: New User Registration
 ```
-1. User visits /register
-2. Fills form and submits
-3. Redirected to /login
-4. Logs in with credentials
-5. Redirected to /dashboard
-6. Creates first todo
-7. Views todo in list
-8. Marks todo as complete
-9. Sees stats update
-```
-
-### Scenario 2: Returning User
-```
-1. User visits site (has token)
-2. Automatically logged in
-3. Sees previous todos
-4. Filters by priority
-5. Edits a todo
-6. Logs out
-7. Cannot access /todos
+1. User visits /signup
+2. Enters email and password
+3. Confirms password
+4. Clicks Sign Up
+5. Sees loading state
+6. Redirected to /tasks (empty state)
+7. Creates first task
+8. Sees task in list
 ```
 
-### Scenario 3: Multi-Device
+### Scenario 2: Returning User Login
 ```
-1. User logs in on device A
-2. Creates todo
-3. User logs in on device B
-4. Sees the same todo
-5. Completes todo on device B
-6. Device A refreshes, sees completed
+1. User visits /login
+2. Enters credentials
+3. Clicks Login
+4. Redirected to /tasks
+5. Sees previous tasks
+6. Marks task complete
+7. Logs out
+8. Redirected to /login
 ```
+
+### Scenario 3: Task CRUD Operations
+```
+1. User creates task "Buy groceries"
+2. Task appears in list
+3. User edits title to "Buy groceries and cook dinner"
+4. Changes reflected in list
+5. User marks task complete
+6. Task shows completed status
+7. User deletes task
+8. Task removed from list
+```
+
+### Scenario 4: Multi-User Isolation
+```
+1. User A creates task "User A task"
+2. User B logs in
+3. User B sees empty list (not User A's tasks)
+4. User B creates "User B task"
+5. User A logs back in
+6. User A sees only "User A task"
+```
+
+---
 
 ## Definition of Done
 
 Phase 2 is complete when:
 
-1. All acceptance criteria above are met
-2. API documentation (Swagger) is accessible
-3. Docker Compose setup works out of the box
-4. Unit test coverage >70%
-5. Integration tests for critical paths
-6. No critical security vulnerabilities
-7. Mobile-responsive design verified
-8. Ready for containerization (Phase 4)
+1. [ ] All acceptance criteria above are checked
+2. [ ] API documentation accessible at /docs
+3. [ ] Docker Compose setup works out of the box
+4. [ ] Frontend deployed to Vercel
+5. [ ] Backend deployed to Railway/Render
+6. [ ] Database running on Neon PostgreSQL
+7. [ ] Mobile-responsive design verified
+8. [ ] No critical security vulnerabilities
+9. [ ] Ready for Phase 3 (AI Chatbot integration)
